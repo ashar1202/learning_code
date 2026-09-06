@@ -1,0 +1,58 @@
+flowchart TD
+Start([Start MCP Onboarding]) --> BasicMeta[Collect Basic Data Metadata<br>- Source Name & Description<br>- Domain Tag / Business Context]
+BasicMeta --> DataTypeCheck{What is the Data Type?}
+
+%% Path 1: Unstructured Data
+DataTypeCheck -->|Unstructured| UnstructuredPath[File Storage Mechanics<br>- Type: S3, Git, Drive, etc.<br>- Format: PDF, MD, HTML]
+UnstructuredPath --> SyncConfig
+
+%% Path 2: Structured Data
+DataTypeCheck -->|Structured| ProtocolCheck{Select Access Protocol}
+
+ProtocolCheck -->|GraphQL| GraphQLPath[GraphQL Details<br>- Endpoint URL<br>- Core Query String<br>- Filter Variables & Cursor Field]
+ProtocolCheck -->|Direct DB / S3| DBPath[DB Details<br>- Connection URI<br>- Table/Collection Name<br>- Schema & Column Mapping]
+
+GraphQLPath --> SyncConfig
+DBPath --> SyncConfig
+
+%% REST API Path
+ProtocolCheck -->|REST API| RestHost[API Host & Network Setup<br>- Environment: AWS, GCP, On-Prem, etc.<br>- Network: Public, Private VPC, VPN<br>- Base URL, Port & SSL<br>- Custom Headers / mTLS]
+RestHost --> RestDetails[REST Endpoint Details<br>- Endpoint Path & HTTP Method<br>- Query Parameters & Filters<br>- Pagination Strategy<br>- Rate Limits & Throttling]
+RestDetails --> SyncConfig
+
+%% Sync & Authentication
+SyncConfig[Sync Strategy Configuration<br>- Select Mode: Incremental vs Full Load<br>- If Full: Truncate vs Overwrite<br>- If Incremental: Watermark Field, Primary Key, Delete Detection] --> AuthSetup[Authentication & Credentials<br>- Auth Method: Bearer, OAuth, API Key<br>- Secret Key Reference]
+
+AuthSetup --> Gate1{Validation Gate 1:<br>Connectivity Check}
+
+%% Negative Path 1: Connectivity Failure
+Gate1 -->|Failure| NegPath1[Negative Path 1: Auth / Connection Failure<br>- Display Error Code / Message<br>- Prompt: Correct Credentials, Base URL, or VPC Access]
+NegPath1 -->|Retry Fix| AuthSetup
+
+%% Raw Preview & Nested JSON
+Gate1 -->|Success| RawPreview[Data Preview: Raw Sample Fetch<br>- Fetch Top N Records<br>- Render Raw Schema & JSON Payload]
+
+RawPreview --> JsonParsing[Nested JSON & Schema Parsing<br>- Root Path: JSONPath e.g. $..*<br>- Dot-Notation Flattening Rules<br>- Array Handling: Explode vs Concat]
+
+JsonParsing --> TransformCheck{Do you need Data Transforms?}
+
+%% Transformation Options
+TransformCheck -->|Yes| DefineTransforms[Define Transformation Logic<br>- Field Selection / Mapping<br>- Type Casting & HTML Stripping<br>- Row Filtering & Regex Rules<br>- Computed / Derived Metadata Fields]
+DefineTransforms --> TransformedPreview[Data Preview: Transformed Output<br>- Side-by-Side Raw vs Output Comparison<br>- User Confirms Output Quality]
+
+TransformCheck -->|No| ChunkingSetup
+TransformedPreview --> ChunkingSetup
+
+%% Indexing, Security & Config Output
+ChunkingSetup[Transformation & Chunking Rules<br>- Strategy: Semantic, Header-based, Fixed<br>- Max Token Limit & Overlap<br>- Required Metadata Attributes] --> SecuritySetup[Security & Quality Constraints<br>- Sensitivity Level: PII / Secret Check<br>- Domain Jargon & Acronym List]
+
+SecuritySetup --> GenerateConfig[Generate & Save Master YAML Config]
+
+GenerateConfig --> Gate2{Validation Gate 2:<br>Dry Run Execution}
+
+%% Negative Path 2: Execution Failure
+Gate2 -->|Failure| NegPath2[Negative Path 2: Execution Error<br>- Schema Mismatch / Invalid JSON<br>- Broken Transformation / Regex Failure<br>- Token Exceedance / Parsing Crash]
+NegPath2 -->|Loopback Remediation| DefineTransforms
+
+%% Final Deployment
+Gate2 -->|Success| Deploy([Onboarding Complete & Deployed<br>Pipeline Active])
